@@ -100,6 +100,15 @@
         <option :value="false">Descending</option>
     </select>
 
+        <label for="search">Search:</label>
+        <input
+            id="search"
+            type="text"
+            v-model="searchQuery"
+            @input="searchLessons"
+            placeholder="Search lessons..."
+            >
+
     <div class="lessons">
         <div
             v-for="lesson in sortedLessons"
@@ -224,7 +233,8 @@ const myApp = createApp({
        orderError: "",
 
        showType: "price",
-       showAscending: true
+       showAscending: true,
+       searchQuery: ""
      };
    },
     created() {
@@ -236,7 +246,7 @@ const myApp = createApp({
      canAddToCart() {
        return (lesson) => lesson.spaces > 0;
      },
-     cartTotal() {
+     cartTotal() { // Calculates total price of cart
         return this.cart.reduce((total, lesson) => {
          return total + Number(lesson.price.replace('£', ''));
        }, 0).toFixed(2);
@@ -251,7 +261,7 @@ const myApp = createApp({
             return this.isNameValid && this.isPhoneValid && this.cart.length > 0;
 },  
 
-sortedLessons() {
+sortedLessons() { // Sorts lessons 
     const sorted = [...this.lessons];
 
     sorted.sort((a, b) => {
@@ -283,7 +293,7 @@ sortedLessons() {
         return API_URL + "/images/" + lesson.image;
     },
 
-     async fetchData() {
+     async fetchData() { // Retrieves data from backend
        try {
          const response = await fetch(API_URL + "/lessons");
          
@@ -314,13 +324,52 @@ sortedLessons() {
          console.error("Error fetching data:", error);
        }
      },
+
+
+      async searchLessons() { // Searches for lessons using backend
+        try {
+            const response = await fetch(
+                API_URL + "/lessons/search?query=" +
+                encodeURIComponent(this.searchQuery)
+            );
+
+            if (!response.ok) {
+                throw new Error("Search failed");
+            }
+
+            this.lessons = await response.json();
+
+            const imageNames = {
+                1: "IT.jpeg",
+                2: "Mathematics.jpg",
+                3: "Science.avif",
+                4: "PE.jpg",
+                5: "RE.png",
+                6: "English.jpg",
+                7: "History.jpg",
+                8: "Music.jpg",
+                9: "Art.avif",
+                10: "Geography.jpg"
+            };
+
+            this.lessons.forEach(lesson => {
+                lesson.image = imageNames[lesson.id];
+            });
+
+        } catch (error) {
+            console.error("Error searching lessons:", error);
+        }
+      },
+
+
+
      addToCart(lesson) {
        if (lesson.spaces > 0) {
          lesson.spaces--;
          this.cart.push({ ...lesson, cartId: this.nextCartId++ });
        }
      },
-     removeFromCart(index) {
+     removeFromCart(index) { // Remove lessons from carts and ensures availability is restored
        const removedLesson = this.cart[index];
        const originalLesson = this.lessons.find(
          lesson => lesson.id === removedLesson.id
@@ -352,7 +401,7 @@ sortedLessons() {
     console.log("Spaces updated:", result);
  },
 
-     async submitOrder() {
+     async submitOrder() { // Checks details of user before submission
        if (!this.isNameValid || !this.isPhoneValid) {
          this.orderSubmitted = false;
          this.orderError = "Please enter a valid name and phone number.";
@@ -369,7 +418,7 @@ sortedLessons() {
        await this.postOrder();
 
      },
-     async postOrder() {
+     async postOrder() { // Order is sent to backend
         const url = API_URL + "/orders";
 
         const orders = {
